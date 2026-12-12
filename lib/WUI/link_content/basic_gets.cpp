@@ -25,6 +25,11 @@
 #include <common/printer_model.hpp>
 #include <option/has_tool_crash_recovery.h>
 
+#include <option/has_chamber_api.h>
+#if HAS_CHAMBER_API()
+    #include <feature/chamber/chamber.hpp>
+#endif
+
 using namespace json;
 using namespace marlin_server;
 
@@ -146,6 +151,10 @@ JsonResult get_printer(size_t resume_point, JsonOutput &output) {
         busy = printing = error = true;
     }
 
+#if HAS_CHAMBER_API()
+    const auto chamber_temp = buddy::chamber().current_temperature();
+#endif
+
     // Keep the indentation of the JSON in here!
     // clang-format off
     JSON_START;
@@ -168,6 +177,16 @@ JsonResult get_printer(size_t resume_point, JsonOutput &output) {
                 JSON_FIELD_FFIXED("display", vars.hotend(PhysicalToolIndex::from_raw(0)).display_nozzle, 1) JSON_COMMA;
                 JSON_FIELD_INT("offset", 0);
             JSON_OBJ_END JSON_COMMA;
+#if HAS_CHAMBER_API()
+            JSON_FIELD_OBJ("chamber");
+                if (chamber_temp.has_value()) {
+                    JSON_FIELD_FFIXED_G(chamber_temp.has_value(), "actual", *chamber_temp, 1) JSON_COMMA;
+                } else {
+                    JSON_FIELD_NULL("actual") JSON_COMMA;
+                }
+                JSON_FIELD_FFIXED("target",buddy::chamber().target_temperature().value_or(0), 1);
+            JSON_OBJ_END JSON_COMMA;
+#endif
             JSON_FIELD_OBJ("bed");
                 JSON_FIELD_FFIXED("actual", vars.temp_bed, 1) JSON_COMMA;
                 JSON_FIELD_FFIXED("target", vars.target_bed, 1) JSON_COMMA;
